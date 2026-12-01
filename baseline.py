@@ -171,10 +171,15 @@ def to_uint8(index: np.ndarray, invert: bool) -> np.ndarray:
     return (out * 255).astype(np.uint8)
 
 
-def head_mask(rgb: np.ndarray, p: Params) -> np.ndarray:
+def head_mask(rgb: np.ndarray, p: Params, steps: dict[str, np.ndarray] | None = None) -> np.ndarray:
+    """Binary head mask. If `steps` is given, each intermediate image is stored in it."""
     img = to_uint8(color_index(rgb, p.index), p.invert)
+    if steps is not None:
+        steps["index"] = img
     if p.blur:
         img = cv2.GaussianBlur(img, (p.blur, p.blur), 0)
+    if steps is not None:
+        steps["blurred"] = img
     if p.threshold == "otsu":
         _, mask = cv2.threshold(img, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     elif p.threshold == "adaptive":
@@ -188,6 +193,8 @@ def head_mask(rgb: np.ndarray, p: Params) -> np.ndarray:
         )
     else:
         raise ValueError(f"unknown threshold {p.threshold!r}")
+    if steps is not None:
+        steps["threshold"] = mask
 
     for op, radius in (
         (cv2.MORPH_OPEN, p.open_radius),
@@ -196,19 +203,40 @@ def head_mask(rgb: np.ndarray, p: Params) -> np.ndarray:
         if radius:
             kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
             mask = cv2.morphologyEx(mask, op, kernel)
-    return ndi.binary_fill_holes(mask > 0)
+    if steps is not None:
+        steps["morphology"] = mask
+
+    filled = ndi.binary_fill_holes(mask > 0)
+    if steps is not None:
+        steps["filled"] = filled
+    return filled
 
 
-def split_heads(mask: np.ndarray, min_distance: int) -> np.ndarray:
-    """Marker-controlled watershed on the distance transform: one label per head."""
+def split_heads(
+    mask: np.ndarray, min_distance: int, steps: dict[str, np.ndarray] | None = None
+) -> np.ndarray:
+    """Marker-controlled watershed on the distance transform: one label per head.
+
+    If `steps` is given, the distance transform, seed points and labels are stored in it.
+    """
     if not mask.any():
-        return np.zeros(mask.shape, np.int32)
+        labels = np.zeros(mask.shape, np.int32)
+        if steps is not None:
+            steps["distance"] = np.zeros(mask.shape, np.float64)
+            steps["seeds"] = np.zeros((0, 2), np.int64)
+            steps["watershed"] = labels
+        return labels
     dist = ndi.distance_transform_edt(mask)
     components, _ = ndi.label(mask)
     peaks = peak_local_max(dist, min_distance=min_distance, labels=components, exclude_border=False)
     markers = np.zeros(mask.shape, np.int32)
     markers[tuple(peaks.T)] = np.arange(1, len(peaks) + 1)
-    return watershed(-dist, markers, mask=mask)
+    labels = watershed(-dist, markers, mask=mask)
+    if steps is not None:
+        steps["distance"] = dist
+        steps["seeds"] = peaks
+        steps["watershed"] = labels
+    return labels
 
 
 def regions_to_boxes(labels: np.ndarray, p: Params) -> tuple[np.ndarray, np.ndarray]:
@@ -324,6 +352,55 @@ def draw(rgb: np.ndarray, gt: np.ndarray, boxes: np.ndarray) -> np.ndarray:
     return out
 
 
+def _panel(image: np.ndarray, title: str, size: int) -> np.ndarray:
+    """Resize a BGR image to `size` x `size` and write `title` in the top-left corner."""
+    out = cv2.resize(image, (size, size), interpolation=cv2.INTER_AREA)
+    (tw, th), _ = cv2.getTextSize(title, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 1)
+    cv2.rectangle(out, (0, 0), (tw + 10, th + 12), (0, 0, 0), -1)
+    cv2.putText(out, title, (5, th + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+    return out
+
+
+def gray(a: np.ndarray) -> np.ndarray:
+    return cv2.cvtColor(a.astype(np.uint8), cv2.COLOR_GRAY2BGR)
+
+
+def draw_steps(
+    rgb: np.ndarray,
+    steps: dict[str, np.ndarray],
+    p: Params,
+    gt: np.ndarray,
+    boxes: np.ndarray,
+    size: int = 512,
+) -> np.ndarray:
+    """3 x 3 grid of the pipeline's intermediate images for one image (BGR)."""
+
+    dist = steps["distance"]
+    dist_img = cv2.applyColorMap(
+        (255 * dist / max(float(dist.max()), 1e-6)).astype(np.uint8), cv2.COLORMAP_VIRIDIS
+    )
+    for row, col in steps["seeds"]:
+        cv2.circle(dist_img, (int(col), int(row)), 4, (0, 0, 255), -1)
+
+    labels = steps["watershed"]
+    palette = np.random.default_rng(0).integers(60, 256, (int(labels.max()) + 1, 3), dtype=np.uint8)
+    palette[0] = 0
+
+    panels = [
+        (cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), "1 input"),
+        (gray(steps["index"]), f"2 index: {p.index}{' (inverted)' if p.invert else ''}"),
+        (gray(steps["blurred"]), f"3 blur {p.blur}" if p.blur else "3 blur off"),
+        (gray(steps["threshold"]), f"4 threshold: {p.threshold}"),
+        (gray(steps["morphology"]), f"5 open {p.open_radius} / close {p.close_radius}"),
+        (gray(steps["filled"] * 255), "6 holes filled"),
+        (dist_img, f"7 distance + {len(steps['seeds'])} seeds"),
+        (palette[labels], f"8 watershed: {int(labels.max())} regions"),
+        (draw(rgb, gt, boxes), f"9 boxes: {len(boxes)} pred (red) / {len(gt)} gt (green)"),
+    ]
+    tiles = [_panel(image, title, size) for image, title in panels]
+    return np.vstack([np.hstack(tiles[i : i + 3]) for i in range(0, 9, 3)])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default="data")
@@ -361,6 +438,13 @@ def main() -> None:
         const=None,
         default=0,
         help="write overlays for every val image",
+    )
+    parser.add_argument(
+        "--save-steps",
+        type=int,
+        default=0,
+        metavar="N",
+        help="write a grid of every pipeline stage for the first N val images",
     )
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--seed", type=int, default=5131)
@@ -450,6 +534,18 @@ def main() -> None:
                     pred["gt_boxes"],
                     pred["pred_boxes"][keep],
                 ),
+            )
+    if args.save_steps:
+        steps_dir = run_dir / "steps"
+        steps_dir.mkdir(exist_ok=True)
+        for pred in predictions[: args.save_steps]:
+            rgb = load_rgb(args.root, pred["image_id"])
+            steps: dict[str, np.ndarray] = {}
+            split_heads(head_mask(rgb, p, steps), p.min_distance, steps)
+            keep = pred["scores"] > score_threshold
+            cv2.imwrite(
+                str(steps_dir / f"{pred['image_id']}.jpg"),
+                draw_steps(rgb, steps, p, pred["gt_boxes"], pred["pred_boxes"][keep]),
             )
     print("wrote", run_dir)
 
