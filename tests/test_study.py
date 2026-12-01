@@ -49,6 +49,15 @@ def test_rejects_partial_validation(tmp_path):
         summarize(load_runs(tmp_path))
 
 
+def test_unscored_runs_are_ignored(tmp_path):
+    add_run(tmp_path, 'loso:ethz_1', 100, 0.4)
+    path = next(tmp_path.glob('*/metrics.json'))
+    run = json.loads(path.read_text())
+    run['history'] = [{'train_loss': 1.0}]
+    path.write_text(json.dumps(run))
+    assert load_runs(tmp_path).empty
+
+
 def test_normal_runs_are_ignored(tmp_path):
     add_run(tmp_path, 'loso:ethz_1', 1867, 0.7, max_steps=None)
     assert load_runs(tmp_path).empty

@@ -3,7 +3,8 @@
     python train.py --split loso:ethz_1
     python train.py --split naive
     python train.py --split loso:ethz_1 --max-train-images 400 --max-steps 2000
-    python train.py --split test        # the frozen test set: run once, at the end
+    python train.py --split naive --no-eval    # train only, use predict.py afterwards
+    python train.py --split test        # final model: trains on all dev images, never scores
 """
 import argparse
 import json
@@ -82,6 +83,9 @@ def main():
     parser.add_argument('--max-steps', type=int, default=None,
                         help='train for exactly this many steps instead of --epochs, with a per-step '
                              'learning rate schedule, and score once at the end')
+    parser.add_argument('--no-eval', action='store_true',
+                        help='train and save model.pt without making or scoring predictions '
+                             '(always on for --split test)')
     parser.add_argument('--batch-size', type=int, default=4)
     parser.add_argument('--lr', type=float, default=0.005)
     parser.add_argument('--score-threshold', type=float, default=0.5)
@@ -95,6 +99,9 @@ def main():
     args = parser.parse_args()
     if args.max_steps is not None and args.max_steps < 1:
         parser.error('--max-steps must be at least 1')
+    if args.split == 'test':
+        # the frozen test set must not be looked at during training
+        args.no_eval = True
 
     seed_everything(args.seed)
     device = pick_device(args.device)
@@ -148,21 +155,21 @@ def main():
         elif step < args.max_steps:
             continue
 
-        predictions = predict(model, val_loader, device)
-        row = {
-            'epoch': epoch,
-            'step': step,
-            'train_loss': float(np.mean(losses)),
-            'val_map_0.5:0.75': calculate_final_score(predictions, args.score_threshold),
-            'val_ap_0.5': calculate_final_score(predictions, args.score_threshold, thresholds=(0.5,)),
-            'val_ap_0.75': calculate_final_score(predictions, args.score_threshold, thresholds=(0.75,)),
-            'val_count_mae': count_mae(predictions, args.score_threshold),
-        }
+        row = {'epoch': epoch, 'step': step, 'train_loss': float(np.mean(losses))}
+        if not args.no_eval:
+            predictions = predict(model, val_loader, device)
+            row.update({
+                'val_map_0.5:0.75': calculate_final_score(predictions, args.score_threshold),
+                'val_ap_0.5': calculate_final_score(predictions, args.score_threshold, thresholds=(0.5,)),
+                'val_ap_0.75': calculate_final_score(predictions, args.score_threshold, thresholds=(0.75,)),
+                'val_count_mae': count_mae(predictions, args.score_threshold),
+            })
         history.append(row)
         print(json.dumps(row))
         torch.save(model.state_dict(), run_dir / 'model.pt')
 
-    save_predictions(predictions, run_dir / 'predictions.json')
+    if not args.no_eval:
+        save_predictions(predictions, run_dir / 'predictions.json')
     summary = {
         'args': vars(args),
         'device': str(device),

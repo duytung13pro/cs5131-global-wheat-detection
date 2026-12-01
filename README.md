@@ -29,15 +29,18 @@ Then train:
 `--split` can be:
 - `loso:<source>` trains on the other dev sources and tests on that one (`arvalis_1`, `arvalis_2`, `ethz_1`, `inrae_1`, `rres_1`)
 - `naive` is a random 80/20 split, used for comparison
-- `test` is the held-out test set. Only run this once, at the end
+- `test` trains the final model on all five dev sources. It never scores the test set
 
 Results go in `runs/`. For a quick check that everything works, add
 `--epochs 1 --max-train-images 16 --max-val-images 8`.
 
+To train without scoring, add `--no-eval`. This saves `model.pt` but no predictions, so run
+`predict.py` afterwards. It is always on for `--split test`.
+
 ## Predictions
 
-`train.py` saves the last epoch's boxes to `predictions.json` in the run folder. For an older
-run that only has `model.pt`:
+Unless scoring is off, `train.py` saves the last epoch's boxes to `predictions.json` in the run
+folder. For a run that only has `model.pt`:
 
 ```bash
 .venv/bin/python predict.py runs/<run folder>
@@ -46,6 +49,18 @@ run that only has `model.pt`:
 Boxes are `[x1, y1, x2, y2]` in pixels, with no score cut-off applied. The model itself drops
 boxes that score 0.05 or lower. To score a file, read it with `load_predictions` from
 `wheat/predictions.py`, which adds the ground truth. Then pass it to `calculate_final_score`.
+
+### Final test set
+
+Do this once, after the models and all settings are final:
+
+```bash
+.venv/bin/python train.py --split test --epochs <final number>
+.venv/bin/python predict.py runs/<test run folder> --final-test
+```
+
+This saves the test predictions without showing a score, and won't replace them if they
+already exist. Score them once, in the final evaluation.
 
 ## Training-set-size study
 

@@ -4,6 +4,9 @@
 
 Works on runs made before train.py saved predictions. The split is read from metrics.json.
 If the run stopped before metrics.json was written, pass --split.
+
+The frozen test set needs --final-test and a finished --split test run. It only saves the
+predictions, without a score, and won't replace them once they exist.
 """
 import argparse
 import json
@@ -30,6 +33,8 @@ def main():
     parser.add_argument('--batch-size', type=int, default=4)
     parser.add_argument('--score-threshold', type=float, default=0.5,
                         help='only used for the printed score; all boxes are saved')
+    parser.add_argument('--final-test', action='store_true',
+                        help='make the final predictions on the frozen test set')
     parser.add_argument('--max-images', type=int, default=None, help='smoke tests only')
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--device', default='auto')
@@ -42,8 +47,17 @@ def main():
     split = run_split or args.split
     if split is None:
         parser.error('no metrics.json in the run folder, so --split is required')
-    if split == 'test':
-        parser.error('the frozen test set is off limits here')
+    out = args.run_dir / 'predictions.json'
+    if args.final_test != (split == 'test'):
+        parser.error('the frozen test set needs --final-test' if split == 'test'
+                     else f'--final-test is only for runs trained with --split test, not {split!r}')
+    if args.final_test:
+        if run_split is None:
+            parser.error('no metrics.json, so this test run did not finish training')
+        if args.max_images:
+            parser.error('--max-images cannot be used with --final-test')
+        if out.exists():
+            parser.error(f'{out} already exists. The test set is only used once')
 
     device = pick_device(args.device)
     marking = load_marking(args.root)
@@ -59,10 +73,12 @@ def main():
     model.load_state_dict(torch.load(args.run_dir / 'model.pt', map_location='cpu', weights_only=True))
     predictions = predict(model.to(device), loader, device)
 
-    out = args.run_dir / 'predictions.json'
     save_predictions(predictions, out)
-    print(f'{split}: {len(predictions)} images, '
-          f'score {calculate_final_score(predictions, args.score_threshold):.4f}')
+    if args.final_test:
+        print(f'{split}: {len(predictions)} images, not scored')
+    else:
+        print(f'{split}: {len(predictions)} images, '
+              f'score {calculate_final_score(predictions, args.score_threshold):.4f}')
     print('wrote', out)
 
 

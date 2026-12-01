@@ -34,13 +34,15 @@ SURFACE, INK, MUTED, GRID = '#fcfcfb', '#0b0b0b', '#52514e', '#e1e0d9'
 
 
 def load_runs(out):
-    """One row per finished --max-steps run in the folder."""
+    """One row per finished and scored --max-steps run in the folder."""
     rows = []
     for path in sorted(Path(out).glob('*/metrics.json')):
         run = json.loads(path.read_text())
         if not run['args'].get('max_steps'):
             continue
         final = run['history'][-1]
+        if SCORE not in final:  # trained with --no-eval
+            continue
         rows.append({
             **{k: run['args'][k] for k in KEYS},
             'n_train': run['n_train'],
