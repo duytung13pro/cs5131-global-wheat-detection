@@ -2,10 +2,12 @@
 
     python train.py --split loso:ethz_1
     python train.py --split naive
+    python train.py --split loso:ethz_1 --max-train-images 400 --max-steps 2000
     python train.py --split test        # the frozen test set: run once, at the end
 """
 import argparse
 import json
+import math
 import random
 import time
 from pathlib import Path
@@ -18,6 +20,7 @@ from wheat.annotations import load_marking
 from wheat.dataset import WheatDataset, collate_batch
 from wheat.metric import calculate_final_score
 from wheat.model import build_model
+from wheat.predictions import save_predictions
 from wheat.splits import load_splits
 
 
@@ -76,6 +79,9 @@ def main():
     parser.add_argument('--splits', default='splits/splits.json')
     parser.add_argument('--split', required=True, help='naive | test | loso:<source>')
     parser.add_argument('--epochs', type=int, default=10)
+    parser.add_argument('--max-steps', type=int, default=None,
+                        help='train for exactly this many steps instead of --epochs, with a per-step '
+                             'learning rate schedule, and score once at the end')
     parser.add_argument('--batch-size', type=int, default=4)
     parser.add_argument('--lr', type=float, default=0.005)
     parser.add_argument('--score-threshold', type=float, default=0.5)
@@ -87,6 +93,8 @@ def main():
     parser.add_argument('--seed', type=int, default=5131)
     parser.add_argument('--out', default='runs')
     args = parser.parse_args()
+    if args.max_steps is not None and args.max_steps < 1:
+        parser.error('--max-steps must be at least 1')
 
     seed_everything(args.seed)
     device = pick_device(args.device)
@@ -99,20 +107,27 @@ def main():
 
     train_loader = DataLoader(WheatDataset(args.root, marking, train_ids), batch_size=args.batch_size,
                               shuffle=True, num_workers=args.workers, collate_fn=collate_batch,
-                              generator=torch.Generator().manual_seed(args.seed))
+                              generator=torch.Generator().manual_seed(args.seed),
+                              # small subsets go through many short epochs in --max-steps mode
+                              persistent_workers=bool(args.max_steps and args.workers))
     val_loader = DataLoader(WheatDataset(args.root, marking, val_ids), batch_size=args.batch_size,
                             shuffle=False, num_workers=args.workers, collate_fn=collate_batch)
 
     model = build_model(pretrained=True).to(device)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.SGD(params, lr=args.lr, momentum=0.9, weight_decay=0.0005)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.max_steps or args.epochs)
 
-    run_dir = Path(args.out) / f"{args.split.replace(':', '_')}_{time.strftime('%Y%m%d-%H%M%S')}"
+    name = args.split.replace(':', '_')
+    if args.max_steps:
+        name += f'_n{len(train_ids)}_steps{args.max_steps}_seed{args.seed}'
+    run_dir = Path(args.out) / f"{name}_{time.strftime('%Y%m%d-%H%M%S')}"
     run_dir.mkdir(parents=True, exist_ok=True)
     history = []
     start = time.time()
-    for epoch in range(args.epochs):
+    step = 0
+    epochs = math.ceil(args.max_steps / len(train_loader)) if args.max_steps else args.epochs
+    for epoch in range(epochs):
         model.train()
         losses = []
         for images, targets, _ in train_loader:
@@ -123,11 +138,20 @@ def main():
             loss.backward()
             optimizer.step()
             losses.append(loss.item())
-        scheduler.step()
+            step += 1
+            if args.max_steps:
+                scheduler.step()
+                if step == args.max_steps:
+                    break
+        if not args.max_steps:
+            scheduler.step()
+        elif step < args.max_steps:
+            continue
 
         predictions = predict(model, val_loader, device)
         row = {
             'epoch': epoch,
+            'step': step,
             'train_loss': float(np.mean(losses)),
             'val_map_0.5:0.75': calculate_final_score(predictions, args.score_threshold),
             'val_ap_0.5': calculate_final_score(predictions, args.score_threshold, thresholds=(0.5,)),
@@ -138,6 +162,7 @@ def main():
         print(json.dumps(row))
         torch.save(model.state_dict(), run_dir / 'model.pt')
 
+    save_predictions(predictions, run_dir / 'predictions.json')
     summary = {
         'args': vars(args),
         'device': str(device),

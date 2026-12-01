@@ -34,6 +34,30 @@ Then train:
 Results go in `runs/`. For a quick check that everything works, add
 `--epochs 1 --max-train-images 16 --max-val-images 8`.
 
+## Predictions
+
+`train.py` saves the last epoch's boxes to `predictions.json` in the run folder. For an older
+run that only has `model.pt`:
+
+```bash
+.venv/bin/python predict.py runs/<run folder>
+```
+
+Boxes are `[x1, y1, x2, y2]` in pixels, with no score cut-off applied. The model itself drops
+boxes that score 0.05 or lower. To score a file, read it with `load_predictions` from
+`wheat/predictions.py`, which adds the ground truth. Then pass it to `calculate_final_score`.
+
+## Training-set-size study
+
+```bash
+.venv/bin/python study.py --splits loso:ethz_1
+```
+
+This trains on 100, 200, 400, 800 and 1559 images, with 2000 steps each, so the sizes differ
+in data and not in training time. With the same seed, each larger set contains the smaller
+ones. Each run is scored once, at the end. If it stops, run the same command again and it
+skips the finished sizes. It writes `summary.csv` and `learning_curve.png` to `runs/study/`.
+
 ## Splits
 
 These are fixed in `splits/splits.json` (seed 5131).
@@ -49,7 +73,10 @@ These are fixed in `splits/splits.json` (seed 5131).
 - `wheat/dataset.py` is the PyTorch dataset
 - `wheat/metric.py` is the Kaggle score (mean precision over IoU 0.5 to 0.75)
 - `wheat/model.py` is Faster R-CNN from torchvision
+- `wheat/predictions.py` saves and loads predictions
 - `train.py` trains and scores the model
+- `predict.py` makes predictions from a saved model
+- `study.py` runs the training-set-size study
 
 Some of this is adapted from other people's code. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
