@@ -101,6 +101,36 @@ in data and not in training time. With the same seed, each larger set contains t
 ones. Each run is scored once, at the end. If it stops, run the same command again and it
 skips the finished sizes. It writes `summary.csv` and `learning_curve.png` to `runs/study/`.
 
+## Classical baseline
+
+`baseline.py` finds heads with a colour index, a threshold and watershed (no learning, just tuned
+settings). To score it like the model, convert each run first:
+
+```bash
+.venv/bin/python baseline.py --split loso:ethz_1
+.venv/bin/python baseline_predictions.py runs/baseline_loso_ethz_1_<time> --out runs/baseline_cv
+.venv/bin/python crossval.py --runs runs/baseline_cv
+```
+
+## Naive vs LOSO
+
+```bash
+.venv/bin/python leakage.py --naive runs/<naive run> --cv runs/cv --out runs/leakage
+.venv/bin/python plot_leakage.py --model "Faster R-CNN" --naive runs/leakage/leakage_per_source.csv \
+    --loso runs/cv/cv_summary.csv --out figures/leakage.png
+```
+
+`leakage.py` scores each source with the naive model and with the model that never saw it. The
+`paired` columns only use images both scored, so the gap there is just from the training data.
+
+## Figures
+
+```bash
+.venv/bin/python draw_examples.py runs/<run folder>                  # best / median / worst per source
+.venv/bin/python draw_examples.py runs/<run folder> --ground-truth   # same images, labels only
+.venv/bin/python layers.py runs/<run folder>/model.pt --image-id 50ee1a4fc
+```
+
 ## Splits
 
 These are fixed in `splits/splits.json` (seed 5131).
@@ -123,6 +153,10 @@ These are fixed in `splits/splits.json` (seed 5131).
 - `crossval.py` averages the five leave-one-source-out fold scores
 - `test.py` scores the final model on the frozen test set, once
 - `study.py` runs the training-set-size study
+- `baseline.py` is the classical baseline
+- `baseline_predictions.py` turns a baseline run into `predictions.json`
+- `leakage.py` and `plot_leakage.py` compare the naive split with LOSO
+- `draw_examples.py` and `layers.py` make the example pictures
 
 Some of this is adapted from other people's code. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
