@@ -2,7 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-python3 -m venv .venv
-.venv/bin/pip install -q -r requirements.txt
+PY=$(command -v python3 || command -v python)
+"$PY" -m venv .venv
+BIN=.venv/bin; [ -d .venv/Scripts ] && BIN=.venv/Scripts
+
+$BIN/python -m pip install -q -r requirements.txt
 [ -f data/train.csv ] || ./download_data.sh
-.venv/bin/python -m pytest -q
+$BIN/python -m pytest -q
