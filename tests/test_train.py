@@ -115,3 +115,20 @@ def test_final_test_needs_a_finished_test_run(run, capsys):
     with pytest.raises(SystemExit):
         run(predict_script, run_dir, '--split', 'test', '--final-test')
     assert 'did not finish' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('flag', [True, False])
+def test_augment_flag_only_touches_training_images(run, monkeypatch, flag):
+    # val images must never be augmented, or the score would change from run to run
+    made = []
+    real = train.WheatDataset
+
+    def record(root, marking, ids, augment=False):
+        made.append((list(ids), augment))
+        return real(root, marking, ids, augment=augment)
+
+    monkeypatch.setattr(train, 'WheatDataset', record)
+    args = ['--split', 'loso:ethz_1', '--epochs', '1'] + (['--augment'] if flag else [])
+    run_dir = run.train(*args)
+    assert made == [(['a'], flag), (['b'], False)]
+    assert ('_aug_' in run_dir.name) == flag

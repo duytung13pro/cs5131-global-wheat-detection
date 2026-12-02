@@ -100,6 +100,7 @@ def main():
     parser.add_argument('--max-train-images', type=int, default=None,
                         help='use only the first N training images (training-set-size study, smoke tests)')
     parser.add_argument('--max-val-images', type=int, default=None)
+    parser.add_argument('--augment', action='store_true', help='flips, zoom-in crop and color jitter on training images')
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--device', default='auto')
     parser.add_argument('--seed', type=int, default=5131)
@@ -123,7 +124,7 @@ def main():
     if args.max_val_images:
         val_ids = val_ids[:args.max_val_images]
 
-    train_loader = DataLoader(WheatDataset(args.root, marking, train_ids), batch_size=args.batch_size,
+    train_loader = DataLoader(WheatDataset(args.root, marking, train_ids, augment=args.augment), batch_size=args.batch_size,
                               shuffle=True, num_workers=args.workers, collate_fn=collate_batch,
                               generator=torch.Generator().manual_seed(args.seed),
                               # small subsets go through many short epochs in --max-steps mode
@@ -139,6 +140,8 @@ def main():
     name = args.split.replace(':', '_')
     if args.max_steps:
         name += f'_n{len(train_ids)}_steps{args.max_steps}_seed{args.seed}'
+    if args.augment:
+        name += '_aug'
     run_dir = Path(args.out) / f"{name}_{time.strftime('%Y%m%d-%H%M%S')}"
     run_dir.mkdir(parents=True, exist_ok=True)
     history = []
