@@ -29,7 +29,7 @@ def loso_mean(cv_csv):
     return float(scores[SOURCES].mean())
 
 
-def plot(models):
+def plot(models, note=None):
     """models: [(name, loso score, naive score)]"""
     plt.style.use('classic')
     fig, ax = plt.subplots(figsize=(8, 6), facecolor='white')
@@ -50,7 +50,11 @@ def plot(models):
     ax.set_title('Average score: LOSO vs naive split')
     ax.grid(True)
     ax.legend(loc='upper right', fontsize=12)
-    fig.tight_layout()
+    if note:
+        fig.text(0.01, 0.01, note, fontsize=9, va='bottom', wrap=True)
+        fig.tight_layout(rect=(0, 0.09, 1, 1))
+    else:
+        fig.tight_layout()
     return fig
 
 
@@ -65,6 +69,7 @@ def main():
     parser.add_argument('--root', default='data')
     parser.add_argument('--splits', default='splits/splits.json')
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--note', help='text under the chart')
     args = parser.parse_args()
 
     marking, splits = load_marking(args.root), load_splits(args.splits)
@@ -74,7 +79,7 @@ def main():
         models.append((name, loso_mean(cv_csv), naive))
         print(f'{name:30s} loso {models[-1][1]:.4f}  naive {naive:.4f}  gap {naive - models[-1][1]:+.4f}')
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    plot(models).savefig(args.out, dpi=150)
+    plot(models, args.note).savefig(args.out, dpi=150)
     print('wrote', args.out)
 
 
