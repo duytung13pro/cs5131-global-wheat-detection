@@ -19,6 +19,8 @@ Per image:
     python baseline.py --split naive --tune-images 0      # skip tuning, use defaults
     python baseline.py --split test --params runs/baseline_naive_.../params.json
 """
+import math
+from tqdm import tqdm
 
 import argparse
 import json
@@ -326,15 +328,19 @@ def tune(
 ) -> tuple[Params, float]:
     best = Params()
     best_score = -1.0
-    for stage in TUNING_STAGES:
-        names = list(stage)
-        for values in product(*stage.values()):
-            p = replace(best, **dict(zip(names, values)))
-            score = calculate_final_score(predict(root, image_ids, gt, p, workers), 0.0)
-            log.append({"params": asdict(p), "tune_map_0.5:0.75": score})
-            print(json.dumps(log[-1]))
-            if score > best_score:
-                best, best_score = p, score
+    total = sum(math.prod(len(v) for v in stage.values()) for stage in TUNING_STAGES)
+    with tqdm(total=total, unit="config") as bar:
+        for i, stage in enumerate(TUNING_STAGES, 1):
+            bar.set_description(f"tuning stage {i}/{len(TUNING_STAGES)}")
+            names = list(stage)
+            for values in product(*stage.values()):
+                p = replace(best, **dict(zip(names, values)))
+                score = calculate_final_score(predict(root, image_ids, gt, p, workers), 0.0)
+                log.append({"params": asdict(p), "tune_map_0.5:0.75": score})
+                if score > best_score:
+                    best, best_score = p, score
+                bar.set_postfix(best=f"{best_score:.3f}", last=f"{score:.3f}")
+                bar.update()
 
     predictions = predict(root, image_ids, gt, best, workers)
     score_threshold = max(SCORE_THRESHOLDS, key=lambda t: calculate_final_score(predictions, t))

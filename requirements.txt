@@ -9,3 +9,4 @@ torchvision==0.29.2
 scikit-learn==1.9.1
 scikit-image==0.26.0
 scipy==1.18.1
+tqdm==4.70.1
