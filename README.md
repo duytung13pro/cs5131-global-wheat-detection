@@ -47,8 +47,34 @@ folder. For a run that only has `model.pt`:
 ```
 
 Boxes are `[x1, y1, x2, y2]` in pixels, with no score cut-off applied. The model itself drops
-boxes that score 0.05 or lower. To score a file, read it with `load_predictions` from
-`wheat/predictions.py`, which adds the ground truth. Then pass it to `calculate_final_score`.
+boxes that score 0.05 or lower.
+
+## Scoring
+
+`evaluate.py` scores a saved `predictions.json` with the Kaggle metric (`wheat/metric.py`), and adds
+precision, recall, F1 and count errors. It reads the ground truth from `train.csv` and stops unless
+the image ids are exactly the ids of that run's validation fold: no duplicates, nothing missing,
+nothing extra. An image where the model found nothing still has to be in the file.
+
+```bash
+.venv/bin/python evaluate.py runs/<run folder>
+```
+
+The learned model is always scored at a 0.5 confidence cutoff. The cutoff is not tuned on
+validation or test data.
+
+### Cross-validation score
+
+`crossval.py` takes one finished run per held-out source (`arvalis_1`, `arvalis_2`, `ethz_1`,
+`inrae_1`, `rres_1`), scores each on its own source, and averages the five scores:
+
+```bash
+.venv/bin/python crossval.py --runs runs/cv --train --epochs <number>   # trains missing folds first
+.venv/bin/python crossval.py --runs runs/cv                             # only scores
+```
+
+`--runs` must hold exactly one full-size run per fold, all trained with the same settings. It writes
+`cv_summary.csv` and `cv_summary.json` there.
 
 ### Final test set
 
@@ -56,11 +82,13 @@ Do this once, after the models and all settings are final:
 
 ```bash
 .venv/bin/python train.py --split test --epochs <final number>
-.venv/bin/python predict.py runs/<test run folder> --final-test
+.venv/bin/python test.py runs/<test run folder>/model.pt --confirm-final
 ```
 
-This saves the test predictions without showing a score, and won't replace them if they
-already exist. Score them once, in the final evaluation.
+`test.py` predicts the 759 test images, checks their ids, and scores them at the 0.5 cutoff. It
+writes `final_test/predictions.json` and `final_test/results.json`, and refuses to run again once
+`results.json` exists. Commit `final_test/` so the rest of the team sees it. (`predict.py
+--final-test` also still works, but it is not needed: `test.py` makes the predictions itself.)
 
 ## Training-set-size study
 
@@ -91,6 +119,9 @@ These are fixed in `splits/splits.json` (seed 5131).
 - `wheat/predictions.py` saves and loads predictions
 - `train.py` trains and scores the model
 - `predict.py` makes predictions from a saved model
+- `evaluate.py` scores saved predictions (Kaggle score, precision / recall / F1, count errors, drawing)
+- `crossval.py` averages the five leave-one-source-out fold scores
+- `test.py` scores the final model on the frozen test set, once
 - `study.py` runs the training-set-size study
 
 Some of this is adapted from other people's code. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

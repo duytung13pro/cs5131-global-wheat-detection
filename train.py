@@ -74,6 +74,14 @@ def count_mae(predictions, score_threshold):
     return float(np.mean(errors))
 
 
+def log_progress(epoch, epochs, step, total_steps, loss, start):
+    """One line: where training is, the latest loss, time used and a rough time left."""
+    elapsed = time.time() - start
+    left = elapsed / step * (total_steps - step)
+    print(f'epoch {epoch + 1}/{epochs}  step {step}/{total_steps} ({step / total_steps:.0%})  '
+          f'loss {loss:.3f}  {elapsed / 60:.1f} min elapsed, ~{left / 60:.1f} min left', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--root', default='data')
@@ -96,6 +104,9 @@ def main():
     parser.add_argument('--device', default='auto')
     parser.add_argument('--seed', type=int, default=5131)
     parser.add_argument('--out', default='runs')
+    parser.add_argument('--log-every', type=int, default=20,
+                        help='print progress every N steps (the first and last step always print); '
+                             '0 turns it off')
     args = parser.parse_args()
     if args.max_steps is not None and args.max_steps < 1:
         parser.error('--max-steps must be at least 1')
@@ -134,6 +145,8 @@ def main():
     start = time.time()
     step = 0
     epochs = math.ceil(args.max_steps / len(train_loader)) if args.max_steps else args.epochs
+    total_steps = args.max_steps or epochs * len(train_loader)
+    print(f'training on {len(train_ids)} images, {total_steps} steps, device {device}', flush=True)
     for epoch in range(epochs):
         model.train()
         losses = []
@@ -146,6 +159,8 @@ def main():
             optimizer.step()
             losses.append(loss.item())
             step += 1
+            if args.log_every and (step == 1 or step % args.log_every == 0 or step == total_steps):
+                log_progress(epoch, epochs, step, total_steps, losses[-1], start)
             if args.max_steps:
                 scheduler.step()
                 if step == args.max_steps:
@@ -157,6 +172,8 @@ def main():
 
         row = {'epoch': epoch, 'step': step, 'train_loss': float(np.mean(losses))}
         if not args.no_eval:
+            if args.log_every:
+                print(f'scoring {len(val_ids)} validation images...', flush=True)
             predictions = predict(model, val_loader, device)
             row.update({
                 'val_map_0.5:0.75': calculate_final_score(predictions, args.score_threshold),
