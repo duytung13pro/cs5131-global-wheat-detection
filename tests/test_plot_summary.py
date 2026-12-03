@@ -21,7 +21,14 @@ def test_missing_fold_is_an_error(tmp_path):
 
 
 def test_bars_match_the_numbers():
-    fig = plot([('A', 0.5, 0.66), ('B', 0.12, 0.12)])
+    fig = plot([('A', 0.5, 0.66, None), ('B', 0.12, 0.12, None)])
     heights = [p.get_height() for p in fig.axes[0].patches]
     assert heights == pytest.approx([0.5, 0.12, 0.66, 0.12])
     assert [t.get_text() for t in fig.axes[0].get_xticklabels()] == ['A', 'B']
+
+
+def test_test_bar_is_added_only_when_given():
+    ax = plot([('A', 0.5, 0.66, 0.56), ('B', 0.12, 0.12, 0.09)]).axes[0]
+    heights = [p.get_height() for p in ax.patches]
+    assert heights == pytest.approx([0.5, 0.12, 0.66, 0.12, 0.56, 0.09])
+    assert 'test set' in ax.get_title()

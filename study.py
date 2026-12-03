@@ -22,15 +22,14 @@ SCORE = 'val_map_0.5:0.75'
 MAE = 'val_count_mae'
 KEYS = ['split', 'seed', 'max_steps']
 
-# each source always has the same colour and marker, whichever splits are plotted
+# each source always has the same color and marker, whichever splits are plotted
 STYLES = {
-    'loso:arvalis_1': ('#2a78d6', 'o'),
-    'loso:arvalis_2': ('#eb6834', 's'),
-    'loso:ethz_1': ('#1baf7a', '^'),
-    'loso:inrae_1': ('#eda100', 'D'),
-    'loso:rres_1': ('#e87ba4', 'v'),
+    'loso:arvalis_1': ('blue', 'o'),
+    'loso:arvalis_2': ('red', 's'),
+    'loso:ethz_1': ('green', '^'),
+    'loso:inrae_1': ('orange', 'D'),
+    'loso:rres_1': ('magenta', 'v'),
 }
-SURFACE, INK, MUTED, GRID = '#fcfcfb', '#0b0b0b', '#52514e', '#e1e0d9'
 
 
 def load_runs(out):
@@ -96,46 +95,38 @@ def plot(table, steps, path):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
 
     average = split_average(table)
     n_splits = table['split'].nunique()
     sizes = sorted(table['n_train'].unique())
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), facecolor=SURFACE)
-    panels = [('score', 'Kaggle score (higher is better)'),
-              ('count_mae', 'Count error per image, MAE (lower is better)')]
+    plt.style.use('classic')
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.5), facecolor='white')
+    panels = [('score', 'Kaggle score'), ('count_mae', 'Count error per image (MAE)')]
     for ax, (column, title) in zip(axes, panels):
         for split, rows in table.groupby('split'):
-            color, marker = STYLES.get(split, (MUTED, 'o'))
+            color, marker = STYLES.get(split, ('gray', 'o'))
             ax.plot(rows['n_train'], rows[column], color=color, marker=marker, lw=2, ms=8,
-                    mec=SURFACE, mew=1.5, label=split.split(':')[-1])
+                    label=split.split(':')[-1])
         if len(average):
-            ax.plot(average.index, average[column], color=INK, marker='o', lw=2.5, ms=8,
-                    mec=SURFACE, mew=1.5, label=f'mean of {n_splits} sources')
-        ax.set_title(title, loc='left', fontsize=11, color=INK)
+            ax.plot(average.index, average[column], color='black', marker='o', lw=3, ms=8,
+                    label=f'mean of {n_splits} sources')
         ax.set_xscale('log')
-        ax.xaxis.set_major_locator(FixedLocator(sizes))
-        ax.xaxis.set_minor_locator(NullLocator())
-        ax.xaxis.set_major_formatter(ScalarFormatter())
-        ax.set_xlabel('Training images (log scale)', color=MUTED)
-        ax.set_facecolor(SURFACE)
-        ax.grid(axis='y', color=GRID, lw=1)
-        ax.set_axisbelow(True)
-        ax.tick_params(colors=MUTED, length=0)
-        ax.spines[['top', 'right', 'left']].set_visible(False)
-        ax.spines['bottom'].set_color(GRID)
+        ax.set_xticks(sizes)
+        ax.set_xticks([], minor=True)
+        ax.set_xticklabels([str(s) for s in sizes])
+        ax.set_xlim(min(sizes) * 0.85, max(sizes) * 1.15)
+        ax.set_xlabel('Training images (log scale)')
+        ax.set_ylabel(title)
+        ax.set_title(title)
+        ax.grid(True)
+    axes[0].legend(loc='lower right', fontsize=10)
 
-    held_out = 'Held-out source' + ('s' if n_splits > 1 else f": {table['split'].iloc[0].split(':')[-1]}")
+    held_out = 'held-out sources' if n_splits > 1 else f"held out: {table['split'].iloc[0].split(':')[-1]}"
     seeds = sorted(table['seeds'].unique().tolist())
     seed_text = f'{seeds[0]}' if len(seeds) == 1 else f'{seeds[0]}-{seeds[-1]}'
-    fig.suptitle(f'{held_out} | {steps:,} training steps per run | seeds per point: {seed_text}',
-                 x=0.01, ha='left', fontsize=12, color=INK)
-    if n_splits > 1:
-        handles, labels = axes[0].get_legend_handles_labels()
-        fig.legend(handles, labels, loc='lower center', ncol=len(labels), frameon=False,
-                   labelcolor=MUTED)
-    fig.tight_layout(rect=(0, 0.07 if n_splits > 1 else 0, 1, 1))
-    fig.savefig(path, dpi=200, facecolor=SURFACE)
+    fig.suptitle(f'Training-set size study ({held_out}, {steps:,} steps per run, seeds per point: {seed_text})')
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(path, dpi=150)
     plt.close(fig)
 
 
