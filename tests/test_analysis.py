@@ -19,7 +19,7 @@ def random_predictions(rng, n=12):
 
 
 def test_iou_curve_averages_back_to_the_kaggle_score():
-    # the kaggle score is the same curve averaged over 0.5..0.75, so the chart lines up with the bars
+    # kaggle score = this curve averaged over 0.5..0.75
     for seed in range(10):
         preds = random_predictions(np.random.default_rng(seed))
         curve = dict(zip(IOUS, iou_curve(preds)))

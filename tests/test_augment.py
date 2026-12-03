@@ -26,8 +26,7 @@ def painted_image(rng, size=256):
 
 
 def test_boxes_still_sit_on_their_heads():
-    # the whole point of moving the boxes with the image: after any flip / crop, every box must
-    # still cover exactly one painted rectangle (one solid color, no black inside)
+    # after any flip / crop every box should still sit on exactly one painted rectangle
     for seed in range(300):
         rng = np.random.default_rng(seed)
         image, boxes, colors = painted_image(rng)

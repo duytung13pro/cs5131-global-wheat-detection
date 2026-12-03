@@ -1,5 +1,5 @@
 # Adapted from wuxinwang1997/wheatdetection data/datasets/train_wheat.py (MIT, (c) 2020 CSRobin).
-# Changed: removed their augmentations (ours are in wheat/augment.py, off by default); returns a CHW tensor; allows images with no boxes.
+# Changed: their augmentations removed (ours are in wheat/augment.py, off by default); returns a CHW tensor; allows images with no boxes.
 import cv2
 import numpy as np
 import torch

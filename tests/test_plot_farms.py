@@ -20,7 +20,7 @@ def test_one_bar_per_farm_per_model_and_no_mean():
 
 
 def test_with_naive_each_model_gets_its_loso_then_naive_bar():
-    # bars go model by model (A loso, A naive, B loso, B naive) so each pair reads like the 4-bar chart
+    # order: A loso, A naive, B loso, B naive
     a, an = [0.5] * 5, [0.6] * 5
     b, bn = [0.1] * 5, [0.12] * 5
     ax = plot([('A', a, an), ('B', b, bn)]).axes[0]
