@@ -119,13 +119,14 @@ def plot(table, steps, path):
         ax.set_ylabel(title)
         ax.set_title(title)
         ax.grid(True)
-    axes[0].legend(loc='lower right', fontsize=10)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc='lower center', ncol=len(labels), fontsize=10, numpoints=1)
 
     held_out = 'held-out sources' if n_splits > 1 else f"held out: {table['split'].iloc[0].split(':')[-1]}"
     seeds = sorted(table['seeds'].unique().tolist())
     seed_text = f'{seeds[0]}' if len(seeds) == 1 else f'{seeds[0]}-{seeds[-1]}'
     fig.suptitle(f'Training-set size study ({held_out}, {steps:,} steps per run, seeds per point: {seed_text})')
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.tight_layout(rect=(0, 0.07, 1, 0.95))
     fig.savefig(path, dpi=150)
     plt.close(fig)
 

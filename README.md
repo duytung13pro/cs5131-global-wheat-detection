@@ -131,6 +131,20 @@ settings). To score it like the model, convert each run first:
 .venv/bin/python layers.py runs/<run folder>/model.pt --image-id 50ee1a4fc
 ```
 
+## Augmentation
+
+`train.py --augment` adds random flips, a random zoom-in crop and color jitter to the training
+images only (`wheat/augment.py`). It is off by default, so none of the main results use it.
+
+## Final model charts
+
+```bash
+.venv/bin/python analysis.py --final final_test/predictions.json --baseline runs/baseline_raw/<baseline test run> --out figures/final
+```
+
+Test set scores, score vs IoU threshold, precision vs recall, score per test farm and predicted vs
+labelled counts. `plot_summary.py`, `plot_farms.py` and `plot_runs.py` make the comparison bar charts.
+
 ## Splits
 
 These are fixed in `splits/splits.json` (seed 5131).
@@ -157,6 +171,8 @@ These are fixed in `splits/splits.json` (seed 5131).
 - `baseline_predictions.py` turns a baseline run into `predictions.json`
 - `leakage.py` and `plot_leakage.py` compare the naive split with LOSO
 - `draw_examples.py` and `layers.py` make the example pictures
+- `analysis.py`, `plot_summary.py`, `plot_farms.py` and `plot_runs.py` make the result charts
+- `wheat/augment.py` is the optional training augmentation
 
 Some of this is adapted from other people's code. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

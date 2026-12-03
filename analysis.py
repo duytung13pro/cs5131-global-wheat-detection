@@ -93,7 +93,7 @@ def make_charts(models, source_of, out):
     grouped_bars(ax, ['Kaggle score', 'AP@0.5', 'AP@0.75', 'Precision', 'Recall'],
                  [[results[n][k] for k in keys] for n in names], names)
     ax.set_title('Final test set (arvalis_3 + usask_1, 759 images)')
-    ax.legend(loc='upper right', fontsize=11)
+    ax.legend(loc='upper left', fontsize=11)
     fig.tight_layout(); fig.savefig(out / 'test_scores.png', dpi=150); plt.close(fig)
 
     fig, ax = new_axes()
