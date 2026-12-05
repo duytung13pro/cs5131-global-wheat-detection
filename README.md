@@ -229,5 +229,5 @@ The data itself isn't in this repo. Kaggle's rules don't allow sharing it.
 
 ## Report
 
-The report's LaTeX source is in `report/` (official CVPR template). Build it with
-`latexmk -pdf main.tex` inside that folder.
+The final report is [`report/report.pdf`](report/report.pdf). Its LaTeX source is in `report/`
+(official CVPR template). Build it with `latexmk -pdf main.tex` inside that folder.
