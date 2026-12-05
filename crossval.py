@@ -115,6 +115,8 @@ def train_missing(args):
             command += ['--epochs', str(args.epochs)]
         if args.max_steps is not None:
             command += ['--max-steps', str(args.max_steps)]
+        if args.log_every is not None:
+            command += ['--log-every', str(args.log_every)]
         subprocess.run(command, check=True, cwd=Path(__file__).resolve().parent)
 
 
@@ -129,6 +131,8 @@ def main():
     parser.add_argument('--train', action='store_true', help='train the folds that have no run yet')
     parser.add_argument('--epochs', type=int, default=None, help='passed to train.py (its default is 10)')
     parser.add_argument('--max-steps', type=int, default=None, help='passed to train.py')
+    parser.add_argument('--log-every', type=int, default=None,
+                        help='passed to train.py: print progress every N steps (its default is 20)')
     parser.add_argument('--seed', type=int, default=5131)
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--device', default='auto')
