@@ -101,6 +101,14 @@ in data and not in training time. With the same seed, each larger set contains t
 ones. Each run is scored once, at the end. If it stops, run the same command again and it
 skips the finished sizes. It writes `summary.csv` and `learning_curve.png` to `runs/study/`.
 
+The report uses all five folds. The other four were run with
+
+```bash
+.venv/bin/python study.py --splits loso:arvalis_1 loso:arvalis_2 loso:inrae_1 loso:rres_1 --out runs/study_loso
+```
+
+and their summary is in `results/study_loso_summary.csv`.
+
 ## Classical baseline
 
 `baseline.py` finds heads with a colour index, a threshold and watershed (no learning, just tuned
@@ -144,6 +152,8 @@ analysis section, both figures and example images of the worst errors.
 
 `train.py --augment` adds random flips, a random zoom-in crop and color jitter to the training
 images only (`wheat/augment.py`). It is off by default, so none of the main results use it.
+One run used it, after the final model was trained: LOSO `arvalis_2` with `--augment` scored 0.410,
+against 0.36 without (`results/aug_loso_arvalis_2.txt`).
 
 ## Final model charts
 
@@ -175,10 +185,13 @@ Final test details (precision 0.872, recall 0.864, F1 0.868, count MAE 2.37, RMS
 
 - Five LOSO folds, 20 epochs each: about 10 hours on one NVIDIA RTX 3060 Ti
 - Naive split, 20 epochs: 3.7 hours on one NVIDIA T4 (Kaggle)
-- Training-set-size study, five runs of 2000 steps: about 3 hours on one NVIDIA T4 (Kaggle)
-- Final test model: one 20-epoch run on all 2,614 development images
+- Training-set-size study on `ethz_1`, five runs of 2000 steps: about 3 hours on one NVIDIA T4 (Kaggle)
+- Final test model, one 20-epoch run on all 2,614 development images: about 1 hour on one NVIDIA RTX 3090 Ti
+- Training-set-size study on the other four folds: about 2.7 hours on the same RTX 3090 Ti
+- Augmentation run on `arvalis_2`: under an hour on the same RTX 3090 Ti
 
-About 17 GPU-hours in total, plus the final test run.
+The RTX 3090 Ti ran from 14:51 to 19:45 on 2 December, about 5 hours including an extra-seed run that
+was stopped early. About 22 GPU-hours in total.
 
 ## Splits
 
@@ -213,3 +226,8 @@ These are fixed in `splits/splits.json` (seed 5131).
 Some of this is adapted from other people's code. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The data itself isn't in this repo. Kaggle's rules don't allow sharing it.
+
+## Report
+
+The report's LaTeX source is in `report/` (official CVPR template). Build it with
+`latexmk -pdf main.tex` inside that folder.

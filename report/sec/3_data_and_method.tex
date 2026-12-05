@@ -1,0 +1,46 @@
+\section{Data and Method}
+\label{sec:3_data}
+
+\subsection{Data}
+The Kaggle training set has 3,422 RGB images of $1024\times1024$ pixels with 147,793 head boxes from seven sources (institutions and sites). We drop the 49 images that contain no heads, leaving 3,373. We also remove 12 boxes that cover most of an image, which are known annotation errors (the filter comes from the reused dataset code), leaving 147,781 boxes. Images from one source share a camera, field, lighting and growth stage, so two photos from the same source look far more alike than two photos from different sources. The images come from GWHD, released under the MIT license~\cite{david2021gwhd}; we show crops of them in Fig.~\ref{fig:error_examples} and do not redistribute the data.
+
+\subsection{Splits}
+Because of this, the unit of every split is the \emph{source}, not the image. Before any training we froze two sources, arvalis\_3 and usask\_1 (759 images), as the test set. It was not used for training, tuning or model choice, and it was scored once at the end. The other five sources (2,614 images) are for development.
+
+\textbf{LOSO.} We hold out one development source at a time, train on the other four and validate on the held-out one (Tab.~\ref{tab:folds}). The headline number is the unweighted mean of the five folds, so small sources count as much as large ones.
+
+\textbf{Naive split.} For comparison we also make a random 80/20 split of the 2,614 development images (2,091 train, 523 validation), which ignores the source. Every source then appears on both sides, which is how leakage can inflate the score. All splits use seed 5131 and are saved in \texttt{splits/splits.json}.
+
+\begin{table}[t]
+  \caption{Development splits. Each LOSO fold validates on one source.}
+  \label{tab:folds}
+  \centering
+  \small
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Split (validation source) & Train images & Val images \\
+    \midrule
+    LOSO arvalis\_1 & 1,559 & 1,055 \\
+    LOSO arvalis\_2 & 2,410 & 204 \\
+    LOSO ethz\_1    & 1,867 & 747 \\
+    LOSO inrae\_1   & 2,438 & 176 \\
+    LOSO rres\_1    & 2,182 & 432 \\
+    Naive (random 80/20) & 2,091 & 523 \\
+    \midrule
+    Final test (arvalis\_3, usask\_1) & 2,614 & 759 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Classical baseline}
+The baseline uses no learning. It converts each image to one index channel (excess green, excess green minus excess red, normalized green--red difference, CIELAB lightness or CIELAB $b^*$), smooths it with a $5\times5$ Gaussian blur, and thresholds it with Otsu's method or an adaptive threshold. Morphological opening and closing clean the mask and holes are filled. A watershed, seeded at peaks of the distance transform a minimum distance apart, separates touching heads. Each region becomes one box, and boxes outside an area range or above a maximum aspect ratio are dropped. A box's score is its extent (region area over box area). The color indices come from Tan \etal~\cite{tan2020superpixel} and the watershed from the OpenCV documentation~\cite{opencv_watershed}.
+
+The settings were chosen by a staged grid search on 1,000 training images of each split, then applied unchanged to that split's validation images. Every split selected the same settings: CIELAB lightness, not inverted, Otsu threshold, opening radius 5, no closing, seed distance 20 pixels, minimum area 1,000 pixels (maximum 40,000) and maximum aspect ratio 3.
+
+\subsection{Faster R-CNN}
+We use torchvision's Faster R-CNN with a ResNet-50 FPN backbone~\cite{ren2015faster,lin2017fpn}, starting from COCO-pretrained weights. As in torchvision's default, the ResNet stem and first stage stay frozen; the other three stages, the FPN, the region proposal network and the detection head are fine-tuned. The box predictor is replaced with a two-class one (wheat head and background). We raise the limit on detections per image from 100 to 300, because the densest training image has 116 heads and the default would cap recall. Images are resized inside the model by torchvision's default transform (shorter side 800 pixels).
+
+Every run uses the same settings: SGD with learning rate 0.005, momentum 0.9 and weight decay 0.0005, a cosine learning-rate schedule, batch size 4, 20 epochs and seed 5131, with no data augmentation. A detection counts if its score is above a fixed cutoff of 0.5. We always report the last epoch rather than the best one, so validation scores are not tuned on the validation set. The final test model was trained once on all 2,614 development images with these settings.
+
+\subsection{Reused work}
+Our code is at \url{https://github.com/duytung13pro/cs5131-global-wheat-detection}. The model and pretrained weights come from torchvision (BSD-3-Clause, \url{https://github.com/pytorch/vision}). Our annotation parsing and dataset code are adapted from wuxinwang1997/wheatdetection (MIT, \url{https://github.com/wuxinwang1997/wheatdetection}), and the scoring code from a public Kaggle notebook by pestipeti (Apache 2.0, \url{https://www.kaggle.com/code/pestipeti/competition-metric-details-script}). We changed these files to fit our splits and evaluation; each file's header lists the changes. The error repair analysis in Sec.~\ref{sec:5_error_analysis} adapts TIDE~\cite{bolya2020tide}. Everything else (splits, training, evaluation, the size study and the analysis scripts) is our own.

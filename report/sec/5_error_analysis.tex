@@ -1,0 +1,70 @@
+\section{Error Analysis}
+\label{sec:5_error_analysis}
+
+We investigated two types of error: localization (boxes matched but too big or too small), and detection (false positives or missed heads). The most data-backed explanations are differences in labeling, head size, and overlap. See Fig.~\ref{fig:error_examples} for examples of error types. All error analysis was performed on the LOSO folds, not the final test which was run once. 
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=.9\linewidth]{figs/error_examples.png}
+  \caption{Validation errors. White: label found. Magenta: label missed. Blue: matched prediction. Red: unmatched prediction. Selected by hand.}
+  \label{fig:error_examples}
+\end{figure}
+
+\subsection{What limits the score}
+The Kaggle score, averaged over the five LOSO folds, is 0.499. It falls steadily as the IoU threshold rises (Tab.~\ref{tab:iou}). 
+
+\begin{table}[!ht]
+  \caption{Score by IoU threshold, mean of folds.}
+  \label{tab:iou}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    IoU threshold & 0.50 & 0.55 & 0.60 & 0.65 & 0.70 & 0.75 \\
+    \midrule
+    Score & 0.698 & 0.640 & 0.565 & 0.474 & 0.368 & 0.252 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+To compare error types, we used the labels to repair one type at a time and rescore (Tab.~\ref{tab:repair}), adapted from the TIDE method~\cite{bolya2020tide} with our own error definitions. Tightening boxes that were already matched gained the most (localization), and adding back missing heads gained the second most (detection errors). Each gain is an upper bound for that repair. The gains are not additive: applied together the four repairs give +0.501 (a perfect score), more than their sum of 0.414, because each error type also hides some of the gain from fixing the others.
+
+\begin{table}[!ht]
+  \caption{Gain in score from each repair, mean of folds.}
+  \label{tab:repair}
+  \centering
+  \small
+  \begin{tabular}{@{}lc@{}}
+    \toprule
+    Repair applied alone & Score gain \\
+    \midrule
+    Tighten matched boxes (IoU 0.5 or more) & +0.198 \\
+    Add other missed heads & +0.098 \\
+    Repair near misses (IoU 0.1 to 0.5) & +0.086 \\
+    Remove other false positives & +0.032 \\
+    \midrule
+    All four together & +0.501 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Localization}
+Of all matched boxes pooled over folds matched at IoU 0.5, 57\% had IoU values below 0.75. The direction of the size error depends on the held-out source, where the boxes were mostly too small in arvalis\_2 and inrae\_1, and mostly too big in arvalis\_1, ethz\_1, and rres\_1. 
+
+One possible explanation is that the sources were labeled differently. For example, the shapes and sizes of heads in each data source were different, some with long strands hanging out and others more compact (Fig.~\ref{fig:error_examples} shows different shapes of heads, specifically (c) has long strands that are part of the label). Differences in head size, growth stage, or image scale could contribute, but this explanation has not been tested. 
+
+\subsection{Detection}
+Pooled over all folds, 21.9\% of the 125,318 labeled heads were missed. For misses, 37\% had a poorly fitted box (IoU 0.1 to 0.5), 25\% were at least halfway covered by another box, and 12\% had a good box scoring less than 0.5. The remaining 26\% fit none of these groups.
+
+
+Head size mattered the most for misses (Fig.~\ref{fig:miss_rate}). The smallest quarter was missed 37\% of the time compared to 13\% for the largest. The most overlapped heads were missed 29\% of the time compared to 15\% for the least. The number of heads per image barely affected misses, which suggests locally grouped heads mattered more to misses than overall quantity. 
+
+Of the 15,879 pooled unmatched predictions, 64\% were poorly fitted boxes on a missed head, 21\% were background, and 15\% were overlaps or duplicates. Some unmatched predictions appear to be unlabeled heads (Fig.~\ref{fig:error_examples} (b)), which offers an explanation that at least some of the false positive error is labeling errors. Other explanations could include blur or lighting differences between images, but these were minor differences. 
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=.8\linewidth]{figs/miss_rate.png}
+  \caption{Miss rate by head size and overlap quartiles.}
+  \label{fig:miss_rate}
+\end{figure}

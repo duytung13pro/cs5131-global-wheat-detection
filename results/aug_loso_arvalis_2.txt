@@ -1,0 +1,15 @@
+run          loso_arvalis_2_aug_20261202-185839
+split        loso:arvalis_2
+cutoff       0.5000
+map          0.4096
+ap_0.5       0.6418
+ap_0.75      0.1399
+precision    0.8126
+recall       0.7461
+f1           0.7779
+tp           3117
+fp           719
+fn           1061
+count_rmse   3.4300
+count_mae    2.5490
+n_images     204
