@@ -131,6 +131,15 @@ settings). To score it like the model, convert each run first:
 .venv/bin/python layers.py runs/<run folder>/model.pt --image-id 50ee1a4fc
 ```
 
+## Error analysis
+
+```bash
+.venv/bin/python error_analysis.py --runs runs/cv_20ep --out runs/error_analysis
+```
+
+Reads only the five LOSO folds (never the test set) and writes every number in the report's error
+analysis section, both figures and example images of the worst errors.
+
 ## Augmentation
 
 `train.py --augment` adds random flips, a random zoom-in crop and color jitter to the training
@@ -144,6 +153,32 @@ images only (`wheat/augment.py`). It is off by default, so none of the main resu
 
 Test set scores, score vs IoU threshold, precision vs recall, score per test farm and predicted vs
 labelled counts. `plot_summary.py`, `plot_farms.py` and `plot_runs.py` make the comparison bar charts.
+
+## Main results
+
+All runs: 20 epochs, batch size 4, learning rate 0.005, seed 5131, 0.5 cutoff, last epoch.
+
+| Split | Faster R-CNN | Classical baseline |
+|---|---|---|
+| LOSO, mean of 5 folds | 0.499 | 0.119 |
+| Naive 80/20 | 0.663 | 0.122 |
+| Final test (759 images, scored once) | 0.563 | 0.087 |
+
+Final test details (precision 0.872, recall 0.864, F1 0.868, count MAE 2.37, RMSE 3.21) are in
+`final_test/results.json`. To reproduce the LOSO number:
+
+```bash
+.venv/bin/python crossval.py --runs runs/cv_20ep --train --epochs 20
+```
+
+## Compute budget
+
+- Five LOSO folds, 20 epochs each: about 10 hours on one NVIDIA RTX 3060 Ti
+- Naive split, 20 epochs: 3.7 hours on one NVIDIA T4 (Kaggle)
+- Training-set-size study, five runs of 2000 steps: about 3 hours on one NVIDIA T4 (Kaggle)
+- Final test model: one 20-epoch run on all 2,614 development images
+
+About 17 GPU-hours in total, plus the final test run.
 
 ## Splits
 
@@ -172,6 +207,7 @@ These are fixed in `splits/splits.json` (seed 5131).
 - `leakage.py` and `plot_leakage.py` compare the naive split with LOSO
 - `draw_examples.py` and `layers.py` make the example pictures
 - `analysis.py`, `plot_summary.py`, `plot_farms.py` and `plot_runs.py` make the result charts
+- `error_analysis.py` makes the error analysis numbers and figures
 - `wheat/augment.py` is the optional training augmentation
 
 Some of this is adapted from other people's code. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
