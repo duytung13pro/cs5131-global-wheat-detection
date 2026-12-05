@@ -1,6 +1,8 @@
 \section{Error Analysis}
 \label{sec:5_error_analysis}
 
+% Aim for a little >1 page
+
 We investigated two types of error: localization (boxes matched but too big or too small), and detection (false positives or missed heads). The most data-backed explanations are differences in labeling, head size, and overlap. See Fig.~\ref{fig:error_examples} for examples of error types. All error analysis was performed on the LOSO folds, not the final test which was run once. 
 
 \begin{figure}[t]
@@ -58,7 +60,7 @@ One possible explanation is that the sources were labeled differently. For examp
 Pooled over all folds, 21.9\% of the 125,318 labeled heads were missed. For misses, 37\% had a poorly fitted box (IoU 0.1 to 0.5), 25\% were at least halfway covered by another box, and 12\% had a good box scoring less than 0.5. The remaining 26\% fit none of these groups.
 
 
-Head size mattered the most for misses (Fig.~\ref{fig:miss_rate}). The smallest quarter was missed 37\% of the time compared to 13\% for the largest. The most overlapped heads were missed 29\% of the time compared to 15\% for the least. The number of heads per image barely affected misses, which suggests locally grouped heads mattered more to misses than overall quantity. 
+Head size mattered the most for misses (Fig.~\ref{fig:miss_rate}). The smallest quarter was missed 37\% of the time compared to 13\% for the largest. Additionally, the most overlapped heads were missed 29\% of the time compared to 15\% for the least. The number of heads per image barely affected misses, which suggests locally grouped heads mattered more to misses than overall quantity. 
 
 Of the 15,879 pooled unmatched predictions, 64\% were poorly fitted boxes on a missed head, 21\% were background, and 15\% were overlaps or duplicates. Some unmatched predictions appear to be unlabeled heads (Fig.~\ref{fig:error_examples} (b)), which offers an explanation that at least some of the false positive error is labeling errors. Other explanations could include blur or lighting differences between images, but these were minor differences. 
 

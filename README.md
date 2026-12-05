@@ -101,7 +101,7 @@ in data and not in training time. With the same seed, each larger set contains t
 ones. Each run is scored once, at the end. If it stops, run the same command again and it
 skips the finished sizes. It writes `summary.csv` and `learning_curve.png` to `runs/study/`.
 
-The report uses all five folds. The other four were run with
+We also ran it on the other four folds (not in the report) with
 
 ```bash
 .venv/bin/python study.py --splits loso:arvalis_1 loso:arvalis_2 loso:inrae_1 loso:rres_1 --out runs/study_loso

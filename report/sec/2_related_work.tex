@@ -1,11 +1,28 @@
 \section{Related Work}
 \label{sec:2_related_work}
 
-\paragraph{The dataset and why random splits mislead.}
-GWHD~\cite{david2020gwhd} collected about 4,700 images with 190,000 labeled heads from several countries; the Kaggle competition trained on its European and North American sources and tested on the others. The authors point out that heads grow in dense clusters and overlap heavily, which is what makes the task hard for a general-purpose detector. GWHD 2021~\cite{david2021gwhd} re-checked and re-labeled the original images because the boxes were not consistent between sources, and added sources from five more countries. That re-labeling supports one of our own explanations for loose and unmatched boxes (Sec.~\ref{sec:5_error_analysis}): the 2020 labels we train on follow slightly different conventions per source. WILDS~\cite{koh2021wilds} includes the wheat data as one of its benchmarks and, as for its other datasets, finds that standard training scores clearly lower on held-out domains than on new images from the training domains. Both treat the source, not the image, as the unit that matters, and so do we: every split in this report is made by source.
+% Aim for a little <1 page
 
-\paragraph{Detectors and what the winners did.}
-Faster R-CNN~\cite{ren2015faster} shares convolutional features between a region proposal network and the detection head, so proposals cost almost nothing, and a second stage classifies and refines each proposed box. FPN~\cite{lin2017fpn} adds a top-down path with lateral connections, so the fine, high-resolution maps also carry the meaning learned by deep layers; this matters for small heads. The three 2020 winners all used existing open-source detectors (EfficientDet, Faster R-CNN and YOLOv3) and reached Kaggle scores of 0.684 to 0.690~\cite{david2021challenge}. The organizers' analysis credits their results to data augmentation and pseudo-labeling on the test images rather than to the architecture. Its own ablation, however, only partly supports the competitors' choices: standard single-image augmentation improved robustness by 0.045, CutMix added nothing on top of it, and MixUp, which all three winners used, lowered the score in every configuration tested~\cite{david2021challenge}. A follow-up study of the 2020 and 2021 winners~\cite{david2023challenges} found that they removed most false positives but still missed small heads, and that detection score is a poor predictor of counting error once the score is reasonably high. Both findings match ours: our misses concentrate on small heads (Fig.~\ref{fig:miss_rate}), and our counting error is about 8\% even though the score is only 0.563.
+% TODO: 6 papers, compared critically
+% TODO: State of the art and why it works
 
-\paragraph{Post-processing and classical methods.}
-Weighted boxes fusion~\cite{solovyev2021wbf} averages overlapping boxes, weighted by confidence, instead of keeping only the highest-scoring box as non-maximum suppression does. All three 2020 winners combined it with test-time augmentation~\cite{david2021challenge}. It costs one forward pass per augmented view at inference, not extra training, and it helps most where boxes overlap, which is where our model misses heads. Classical methods are rare in this literature; neither challenge analysis evaluates one. Tan \etal~\cite{tan2020superpixel} detect wheat spikes by computing color indices such as excess green, segmenting the image into SLIC superpixels and classifying them. We found no evaluation of such indices across sources. Our baseline borrows their color indices, replaces superpixels with thresholding and a watershed~\cite{opencv_watershed}, and tests this: its grid search preferred plain lightness over every green index, and it scores 0.119 under LOSO (Sec.~\ref{sec:4_metrics_and_results}).
+\subsection{Global Wheat Head Detection (GWHD) dataset}
+Analyzes the unique patterns in the greater GWHD dataset (includes 11 sources)~\cite{david2020gwhd}. Heads are often found in clusters due to wheat growing patterns. The heavy occlusion and overlap is unique to this problem. A different metric ($mAP$) but regardless the researchers notably mention 'poor' performance on a test set.
+
+\subsection{Global Wheat Challenge 2020: Analysis of the competition design and winning models}
+This paper analyzed the 2020 Kaggle challenge results. The researchers note all winners used existing architectures (including: Faster R-CNN, YOLOv3, and EfficientDet)~\cite{david2021challenge}. More importantly model performance was largely not dependent on architecture decisions rather it was dependent on augmentation and pseudo-labeling techniques for robustness. Unique augmentation techniques such as cut-mix and mix-up were largely not effective.
+
+\subsection{WILDS: A Benchmark of in-the-Wild Distribution Shifts}
+The researchers of WILDS investigated real-world distribution shifts~\cite{koh2021wilds}. Region separated, out-of-distribution samples typically scored low. This pattern is implicated in our results.
+
+\subsection{Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks}
+A region proposal network shares its learned convolutional features with the detection network~\cite{ren2015faster}. This enables cost-free region proposals that are filtered based on confidence.
+
+\subsection{Feature Pyramid Networks for Object Detection}
+A top-down architecture with layer-by-layer connections supports semantic-understanding feature maps at multiple layers~\cite{lin2017fpn}. FPNs are notable for our problem because combining fine and coarse feature maps helps detect small objects, such as small or distant wheat heads.
+
+\subsection{Weighted boxes fusion: Ensembling boxes from different object detection models}
+Weighted box fusion leverages confidence values to produce improved box results as opposed to typical nms and soft-nms approaches~\cite{solovyev2021wbf}. The challenge analysis notes this was used with test-time augmentation to the winners performance. However, this was notably more expensive to compute (train).
+
+\subsection{Rapid Recognition of Field-Grown Wheat Spikes Based on a Superpixel Segmentation Algorithm Using Digital Images}
+Simple linear iterative clustering (SLIC) can be used to capture super pixel segmentation. These superpixel segmentations can then be used to extract features from a normalized color index to recognize image contents~\cite{tan2020superpixel}. Our classical baseline borrows the researchers watershed and color index technique in order to segment regions over an image.

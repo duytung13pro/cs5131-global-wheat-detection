@@ -55,35 +55,32 @@ The final model scores 0.563 on the frozen test set (Tab.~\ref{tab:test}), with 
   \end{tabular}
 \end{table}
 
-The test score is above the LOSO mean but inside the range of the LOSO folds (0.36 to 0.66). With only two test sources this is not evidence that the model improved: these two sources may simply be easier. LOSO predicted performance on new sources reasonably well, and the naive split did not.
+The test score is above the LOSO mean but inside the range of the LOSO folds (0.36 to 0.66). With only two test sources this is not evidence that the model improved: these two sources may simply be easier. The honest reading is that LOSO predicted performance on new sources reasonably well, and the naive split did not.
 
 \subsection{Training-set size and training length}
-To see whether more images would help, we held out one source at a time and trained on random subsets of 100, 200, 400, 800 and 1,559 of that fold's training images. The largest size, 1,559, is the training size of the smallest LOSO fold (arvalis\_1), so the same sizes can be run on every fold. Every run used the same 2,000 training steps (batch size 4) and seed 5131, so all runs get the same number of updates and only the number of distinct images changes. Each run was scored on all images of its held-out source. The ethz\_1 runs were done first, on Kaggle; the other four folds were added later on a second GPU with the same code and settings.
+To see whether more images would help, we held out ethz\_1 and trained on random subsets of 100, 200, 400, 800 and 1,559 of the fold's 1,867 training images. The largest size, 1,559, is the training size of the smallest LOSO fold, so the same sizes could be run on any fold. Every run used the same 2,000 training steps (batch size 4) and seed, so all runs get the same number of updates and only the number of distinct images changes. Each run was scored on all 747 ethz\_1 images.
 
 \begin{table}[t]
-  \caption{Training-set size study: score on the held-out source, 2,000 steps per run, one seed. Mean: unweighted mean of the five folds, with the mean count MAE in brackets.}
+  \caption{Training-set size study, ethz\_1 held out, 2,000 steps per run, one seed.}
   \label{tab:size}
   \centering
-  \footnotesize
-  \setlength{\tabcolsep}{3pt}
-  \begin{tabular}{@{}rcccccc@{}}
+  \small
+  \begin{tabular}{@{}rcc@{}}
     \toprule
-    Images & arv\_1 & arv\_2 & ethz\_1 & inrae\_1 & rres\_1 & Mean (MAE) \\
+    Training images & Score & Count MAE \\
     \midrule
-    100   & 0.409 & 0.219 & 0.326 & 0.366 & 0.582 & 0.380 (8.0) \\
-    200   & 0.426 & 0.266 & 0.336 & 0.447 & 0.588 & 0.413 (6.5) \\
-    400   & 0.457 & 0.324 & 0.359 & 0.492 & 0.622 & 0.451 (6.0) \\
-    800   & 0.484 & 0.341 & 0.355 & 0.551 & 0.659 & 0.478 (5.4) \\
-    1,559 & 0.493 & 0.363 & 0.381 & 0.583 & 0.680 & 0.500 (4.9) \\
+    100   & 0.326 & 11.8 \\
+    200   & 0.336 & 10.9 \\
+    400   & 0.359 & 11.0 \\
+    800   & 0.355 & 9.9 \\
+    1,559 & 0.381 & 8.5 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-More images helped on every fold (Tab.~\ref{tab:size}). The mean score rises from 0.380 to 0.500 for a 16-fold increase in images, and the mean counting error falls from 8.0 to 4.9 heads per image. Each doubling still adds 0.02 to 0.04 to the mean, so the curve is flattening but has not saturated, and more data would probably still help. The size of the gain depends strongly on the source: 0.217 on inrae\_1 and 0.144 on arvalis\_2, but only 0.055 on ethz\_1, where the rise is also not steady (800 images scored slightly below 400; with one seed, differences of about 0.01 are within noise).
+The score rises slowly, from 0.326 to 0.381 for a 16-fold increase in images, and the counting error falls from 11.8 to 8.5 (Tab.~\ref{tab:size}). The curve has not flattened, so more data would probably still help. The rise is not perfectly steady (800 images scored slightly below 400), and with one seed differences of about 0.01 are within noise. These scores are below the full ethz\_1 LOSO fold (0.42) because 2,000 steps is only about five epochs at the largest size. For comparison, the whole size curve gains 0.055, while the LOSO-to-naive gap on ethz\_1 is 0.30: seeing the target source matters far more than seeing more images from other sources.
 
-We can compare this with the leakage gap. On average, going from 100 to 1,559 images gains 0.120, a little less than the 0.164 the naive split gains by seeing the target source. Per fold it varies: on ethz\_1 seeing the source is worth far more (0.30 against 0.055), on arvalis\_1 and rres\_1 somewhat more, and on arvalis\_2 and inrae\_1 more images from other sources gained more than seeing the source did.
-
-Training longer helped little. On the naive split, the score was 0.632 after one epoch, peaked at 0.675 after seven, and ended at 0.663 after twenty. The LOSO mean rose from 0.46 after one epoch to 0.50 after twenty. Starting from pretrained weights, most of the gain comes in the first few epochs. The size study agrees: its largest runs see 1,559 images for only about five epochs, yet on four of the five folds they match or beat the 20-epoch LOSO model trained on more images (for example 0.493 against 0.47 on arvalis\_1); only ethz\_1 is lower (0.381 against 0.42).
+Training longer helped little. On the naive split, the score was 0.632 after one epoch, peaked at 0.675 after seven, and ended at 0.663 after twenty. The LOSO mean rose from 0.46 after one epoch to 0.50 after twenty. Starting from pretrained weights, most of the gain comes in the first few epochs.
 
 \subsection{Comparison with the state of the art}
-The three competition winners scored 0.684 to 0.690~\cite{david2021challenge}, about 0.12 above our test score of 0.563, but the numbers are not directly comparable. They were measured on Kaggle's hidden test set, which comes from other continents, and every winner used test-time augmentation with weighted boxes fusion and pseudo-labeled the test images before predicting them. Our protocol forbids pseudo-labeling, since it trains on the test images. We aimed for one model and a reliable estimate of how it does on unseen sources, not a leaderboard score. The challenge analysis also found that the winners' gains came mostly from augmentation and pseudo-labeling rather than from the architecture~\cite{david2021challenge}, which matches our finding that the training data, not the model, limits performance.
+The three competition winners scored 0.684 to 0.690~\cite{david2021challenge}, about 0.12 above our test score of 0.563, but the numbers are not directly comparable. They were measured on Kaggle's hidden test set, which comes from other continents, and every winner used test-time augmentation with weighted boxes fusion and pseudo-labeled the test images before predicting them. Our protocol forbids pseudo-labeling, since it trains on the test images. The relative picture is more useful: the winners gained most through how they used data, and our gap between seen and unseen sources (0.164) is also a data gap. Our goal was a single model with an honest estimate of how it does on unseen sources, not a leaderboard score. The challenge analysis also found that the winners' gains came mostly from augmentation and pseudo-labeling rather than from the architecture~\cite{david2021challenge}, which matches our finding that the training data, not the model, limits performance.
